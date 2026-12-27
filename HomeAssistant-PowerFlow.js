@@ -1,11 +1,11 @@
 /*
- * PowerFlow Card   custom:powerflow-card   v1.4.0
+ * PowerFlow Card   custom:powerflow-card   v1.5.0
  * https://github.com/cnekola/HomeAssistant-PowerFlow
  * Netz, PV, Gas, Wasser und Haus live mit animiertem Fluss, dazu die größten Verbraucher.
  * Karten ohne gewählte Entität werden ausgeblendet. MIT-Lizenz.
  */
 (() => {
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
   // Vorschlagsfarben für die Verbraucher (Platz 1 bis 8), bewusst ohne Orange, Rot, Blau und Grau der festen Kreise
   const PAL = ['#d946ef', '#2dd4bf', '#a3e635', '#f472b6', '#8b5cf6', '#facc15', '#4ade80', '#c08457'];
   const ICONS = [['geschirr', 'mdi:dishwasher'], ['waschmasch', 'mdi:washing-machine'], ['trockner', 'mdi:tumble-dryer'], ['kühl', 'mdi:fridge'], ['backofen', 'mdi:stove'], ['mikrowelle', 'mdi:microwave'], ['airfryer', 'mdi:pot-steam'], ['aquarium', 'mdi:fish'], ['drucker', 'mdi:printer-3d'], ['synology', 'mdi:nas'], ['entfeuchter', 'mdi:air-humidifier'], ['klima', 'mdi:air-conditioner'], ['lüftung', 'mdi:fan'], ['pc', 'mdi:desktop-tower-monitor'], ['mediacenter', 'mdi:television-box'], ['tv', 'mdi:television'], ['ladestation', 'mdi:power-plug'], ['bügel', 'mdi:iron'], ['heizung', 'mdi:radiator'], ['licht', 'mdi:lightbulb']];
@@ -68,17 +68,20 @@
     .fl { position:relative; width:100%; container-type:inline-size; }
     svg { position:absolute; inset:0; width:100%; height:100%; }
     .nd { position:absolute; transform:translate(-50%,-50%); aspect-ratio:1; border-radius:50%; box-sizing:border-box;
-          border:1.5px solid var(--c); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:clamp(1px,.4cqw,3px); }
+          border:clamp(2px,.55cqw,3.5px) solid var(--c); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:clamp(1px,.4cqw,3px); }
     .nd.ring { border-color:transparent; }
     .nd[data-e], .td[data-e] { cursor:pointer; }
-    .nd ha-icon { --mdc-icon-size:clamp(14px,3.9cqw,30px); color:var(--c); display:flex; flex-shrink:0; height:var(--mdc-icon-size); }
+    .nd ha-icon { --mdc-icon-size:clamp(14px,4.6cqw,36px); color:var(--c); display:flex; flex-shrink:0; height:var(--mdc-icon-size); }
+    .nd.dev ha-icon { --mdc-icon-size:clamp(13px,3.9cqw,30px); }
     .v { font-size:clamp(9px,2.4cqw,18px); line-height:1.15; color:var(--vc, var(--primary-text-color)); white-space:nowrap; }
+    .nd.dev .v { font-size:clamp(9px,2.2cqw,17px); }
     .lb { position:absolute; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:clamp(9px,2.1cqw,16px);
           color:color-mix(in srgb, var(--primary-text-color) 82%, transparent); max-width:19cqw; overflow:hidden; text-overflow:ellipsis; }
     .td { font-size:clamp(8px,2cqw,15px); line-height:1.15; white-space:nowrap; color:var(--primary-text-color); }
     .lb.up { bottom:calc(100% + 3px); } .lb.dn { top:calc(100% + 3px); }
-    .lb.br { left:82%; top:86%; transform:none; }
-    .lb.rt { left:calc(100% + 7px); top:50%; transform:translateY(-50%); max-width:23cqw; }
+    .lb.br { left:85%; top:88%; transform:none; }
+    .lb.rt { left:calc(100% + 6px); top:50%; transform:translateY(-50%); width:max-content; max-width:calc(22cqw - 8px);
+             white-space:normal; overflow-wrap:anywhere; text-align:left; line-height:1.15; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
     .msg { padding:24px 0; text-align:center; color:color-mix(in srgb, var(--primary-text-color) 82%, transparent); }
     @media (prefers-reduced-motion: reduce) { .dots { display:none; } }
   `;
@@ -205,16 +208,18 @@
         return;
       }
       const c = this._c;
-      const SP = 65; // Abstand der Verbraucher
+      const SP = 70; // Abstand der Verbraucher
       const span = (N - 1) * SP;
-      const midY = Math.max(215, span / 2 + 60);
+      const DR = 32;
+      const HR = 50;
+      const R = 44;
+      const hasTop = has(v.pv) || has(v.gas);
+      /* nur so viel Rand, wie Kreise und Beschriftungen brauchen */
+      const midY = Math.max(hasTop ? 130 + R + 24 : HR + 8, span / 2 + DR + 4);
       const topY = midY - 130;
       const botY = midY + 138;
-      const H = Math.max(botY + 62, midY + span / 2 + 50);
+      const H = Math.max(has(v.water) ? botY + R + 24 : midY + HR + 8, midY + span / 2 + DR + 4, has(v.g) ? midY + R + 24 : 0);
       const X = { g: 60, pv: 180, home: 300, bus: 395, dev: 450 };
-      const R = 40;
-      const HR = 46;
-      const DR = 29;
       const pct = (x) => (x / 6.2).toFixed(3);
       const py = (y) => ((y / H) * 100).toFixed(3);
       const col = {};
@@ -225,7 +230,7 @@
       };
       let svg = '';
       let dots = '';
-      const line = (d, co, act) => `<path d="${d}" style="stroke:${act ? co : GREY}" stroke-width="1.5" fill="none" opacity="${act ? 1 : 0.45}"/>`;
+      const line = (d, co, act) => `<path d="${d}" style="stroke:${act ? co : GREY}" stroke-width="2" fill="none" opacity="${act ? 1 : 0.45}"/>`;
       const flow = (path, co, level) => {
         if (!anim) return;
         const dur = DUR[level];
@@ -257,8 +262,8 @@
       }
       /* Ring ums Haus: Anteil Netz / PV */
       const share = this._share(v.g, v.pv);
-      const circ = 2 * Math.PI * (HR - 2);
-      const arc = (co, from, part) => `<circle cx="${X.home}" cy="${midY}" r="${HR - 2}" fill="none" stroke-width="4" style="stroke:${co}" stroke-dasharray="${(part * circ).toFixed(1)} ${circ.toFixed(1)}" stroke-dashoffset="${(-from * circ).toFixed(1)}" transform="rotate(-90 ${X.home} ${midY})"/>`;
+      const circ = 2 * Math.PI * (HR - 3);
+      const arc = (co, from, part) => `<circle cx="${X.home}" cy="${midY}" r="${HR - 3}" fill="none" stroke-width="6" style="stroke:${co}" stroke-dasharray="${(part * circ).toFixed(1)} ${circ.toFixed(1)}" stroke-dashoffset="${(-from * circ).toFixed(1)}" transform="rotate(-90 ${X.home} ${midY})"/>`;
       if (share === null) svg += arc(on.home ? col.home : GREY, 0, 1);
       else svg += arc(col.solar, 0, share / 100) + arc(col.grid, share / 100, 1 - share / 100);
       const n = devs.length;
@@ -269,11 +274,11 @@
         const x1 = X.dev - DR;
         const mid = (x0 + x1) / 2;
         const p = `M${x0} ${midY} C${mid} ${midY} ${mid} ${ys[i]} ${x1} ${ys[i]}`;
-        svg += `<path d="${p}" style="stroke:${dcol[i]}" stroke-width="1.5" fill="none" opacity="0.75"/>`;
+        svg += `<path d="${p}" style="stroke:${dcol[i]}" stroke-width="2" fill="none" opacity="0.75"/>`;
         flow(p, dcol[i], lvl(d.w));
       });
       let nodes = '';
-      const node = (o) => `<div class="nd${o.ring ? ' ring' : ''}"${o.entity ? ` data-e="${esc(o.entity)}"` : ''} style="left:${pct(o.x)}%;top:${py(o.y)}%;width:${((2 * o.r) / 6.2).toFixed(3)}%;--c:${o.color}${o.tint ? `;--vc:${o.color}` : ''}" title="${esc(o.title || o.label)}"><ha-icon icon="${esc(o.icon)}"></ha-icon><span class="v" data-k="${o.key}">${esc(texts[o.key] || '')}</span>${o.today && texts[o.today] ? `<span class="td" data-k="${o.today}" data-e="${esc(o.todayEntity)}" title="heute">${esc(texts[o.today])}</span>` : ''}<span class="lb ${o.pos}">${esc(o.label)}</span></div>`;
+      const node = (o) => `<div class="nd${o.ring ? ' ring' : ''}${o.pos === 'rt' ? ' dev' : ''}"${o.entity ? ` data-e="${esc(o.entity)}"` : ''} style="left:${pct(o.x)}%;top:${py(o.y)}%;width:${((2 * o.r) / 6.2).toFixed(3)}%;--c:${o.color}${o.tint ? `;--vc:${o.color}` : ''}" title="${esc(o.title || o.label)}"><ha-icon icon="${esc(o.icon)}"></ha-icon><span class="v" data-k="${o.key}">${esc(texts[o.key] || '')}</span>${o.today && texts[o.today] ? `<span class="td" data-k="${o.today}" data-e="${esc(o.todayEntity)}" title="heute">${esc(texts[o.today])}</span>` : ''}<span class="lb ${o.pos}">${esc(o.label)}</span></div>`;
       const fixed = (kind, x, y, pos, today, extra) => {
         const d = KINDS[kind];
         const name = c[`${kind}_name`] || d.name;
