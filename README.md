@@ -15,7 +15,7 @@ Dashboard-Karte im Look der HA-Energieverteilung: **Netz, PV, Gas, Wasser und Ha
 
 ## Konfiguration
 
-Alles geht im visuellen Editor. Beispiel als YAML:
+Alles geht im visuellen Editor, je Bereich ein aufklappbarer Abschnitt. Beispiel als YAML:
 
 ```yaml
 type: custom:powerflow-card
@@ -55,7 +55,7 @@ Kreise ohne gewählte Entität werden ausgeblendet.
 ## Bedienung
 
 - **Klick auf einen Kreis** öffnet den Verlauf der Entität, Klick auf den kleinen Tageswert den Verlauf des Tageswerts.
-- Ohne Fluss werden Linie und Kreis **grau**.
+- Ohne Fluss wird die Linie **grau**, der Kreis zeigt seine Farbe gedämpft.
 - Der **Ring ums Haus** zeigt den aktuellen Anteil von Netz und PV.
 
 ## Lizenz

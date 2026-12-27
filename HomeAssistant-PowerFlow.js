@@ -1,11 +1,11 @@
 /*
- * PowerFlow Card   custom:powerflow-card   v1.1.0
+ * PowerFlow Card   custom:powerflow-card   v1.2.0
  * https://github.com/cnekola/HomeAssistant-PowerFlow
  * Netz, PV, Gas, Wasser und Haus live mit animiertem Fluss, dazu die größten Verbraucher.
  * Karten ohne gewählte Entität werden ausgeblendet. MIT-Lizenz.
  */
 (() => {
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const PAL = ['#d946ef', '#2dd4bf'];
   const ICONS = [['geschirr', 'mdi:dishwasher'], ['waschmasch', 'mdi:washing-machine'], ['trockner', 'mdi:tumble-dryer'], ['kühl', 'mdi:fridge'], ['backofen', 'mdi:stove'], ['mikrowelle', 'mdi:microwave'], ['airfryer', 'mdi:pot-steam'], ['aquarium', 'mdi:fish'], ['drucker', 'mdi:printer-3d'], ['synology', 'mdi:nas'], ['entfeuchter', 'mdi:air-humidifier'], ['klima', 'mdi:air-conditioner'], ['lüftung', 'mdi:fan'], ['pc', 'mdi:desktop-tower-monitor'], ['mediacenter', 'mdi:television-box'], ['tv', 'mdi:television'], ['ladestation', 'mdi:power-plug'], ['bügel', 'mdi:iron'], ['heizung', 'mdi:radiator'], ['licht', 'mdi:lightbulb']];
   const DUR = [9, 6.5, 4.5, 3]; // Sekunden pro Durchlauf je Leistungsstufe (ruhig)
@@ -67,14 +67,14 @@
     .fl { position:relative; width:100%; container-type:inline-size; }
     svg { position:absolute; inset:0; width:100%; height:100%; }
     .nd { position:absolute; transform:translate(-50%,-50%); aspect-ratio:1; border-radius:50%; box-sizing:border-box;
-          border:1.5px solid var(--c); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+          border:1.5px solid var(--c); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:clamp(1px,.4cqw,3px); }
     .nd.ring { border-color:transparent; }
     .nd[data-e], .td[data-e] { cursor:pointer; }
-    .nd ha-icon { --mdc-icon-size:clamp(14px,3.6cqw,22px); color:var(--c); display:flex; flex-shrink:0; height:var(--mdc-icon-size); }
-    .v { font-size:clamp(9px,2.1cqw,13px); line-height:1.15; color:var(--primary-text-color); white-space:nowrap; }
-    .lb { position:absolute; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:clamp(9px,1.9cqw,12px);
+    .nd ha-icon { --mdc-icon-size:clamp(14px,3.9cqw,30px); color:var(--c); display:flex; flex-shrink:0; height:var(--mdc-icon-size); }
+    .v { font-size:clamp(9px,2.4cqw,18px); line-height:1.15; color:var(--primary-text-color); white-space:nowrap; }
+    .lb { position:absolute; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:clamp(9px,2.1cqw,16px);
           color:color-mix(in srgb, var(--primary-text-color) 82%, transparent); max-width:19cqw; overflow:hidden; text-overflow:ellipsis; }
-    .td { font-size:clamp(8px,1.8cqw,11px); line-height:1.15; white-space:nowrap; color:var(--secondary-text-color, #9aa4af); }
+    .td { font-size:clamp(8px,2cqw,15px); line-height:1.15; white-space:nowrap; color:color-mix(in srgb, var(--primary-text-color) 65%, transparent); }
     .lb.up { bottom:calc(100% + 3px); } .lb.dn { top:calc(100% + 3px); }
     .lb.br { left:82%; top:86%; transform:none; }
     .lb.rt { left:calc(100% + 7px); top:50%; transform:translateY(-50%); max-width:23cqw; }
@@ -290,7 +290,7 @@
         const name = c[`${kind}_name`] || d.name;
         return node({
           x, y, pos, today, key: d.key, r: kind === 'home' ? HR : R, label: name, icon: c[`${kind}_icon`] || d.icon,
-          color: on[kind] ? col[kind] : GREY, entity: c[`${kind}_entity`], todayEntity: c[`${kind}_today_entity`], ...extra,
+          color: on[kind] ? col[kind] : `color-mix(in srgb, ${col[kind]} 50%, ${GREY})`, entity: c[`${kind}_entity`], todayEntity: c[`${kind}_today_entity`], ...extra,
         });
       };
       if (has(v.g)) nodes += fixed('grid', X.g, midY, 'dn', 'gT');
@@ -346,32 +346,27 @@
       }
       const ent = { entity: { domain: 'sensor' } };
       this._form.hass = this._hass;
+      const e = (name) => ({ name, selector: ent });
+      const look = (k) => [
+        { name: `${k}_name`, selector: { text: {} } },
+        { name: `${k}_icon`, selector: { icon: {} } },
+        { name: `${k}_color`, selector: { color_rgb: {} } },
+      ];
+      const group = (title, schema) => ({ type: 'expandable', name: '', flatten: true, title, schema });
       this._form.schema = [
         { name: 'title', selector: { text: {} } },
-        { name: 'grid_entity', selector: ent },
-        { name: 'solar_entity', selector: ent },
-        { name: 'home_entity', selector: ent },
-        { name: 'gas_entity', selector: ent },
-        { name: 'gas_power_kw', selector: { number: { min: 1, max: 100, step: 0.5, mode: 'box' } } },
-        { name: 'water_entity', selector: ent },
-        { name: 'grid_today_entity', selector: ent },
-        { name: 'solar_today_entity', selector: ent },
-        { name: 'gas_today_entity', selector: ent },
-        { name: 'water_today_entity', selector: ent },
-        { name: 'home_today_entity', selector: ent },
-        { name: 'device_count', selector: { number: { min: 3, max: 8, step: 1, mode: 'slider' } } },
-        { name: 'min_watt', selector: { number: { min: 0, max: 1000, step: 1, mode: 'box' } } },
-        { name: 'device_pattern', selector: { text: {} } },
-        { name: 'exclude', selector: { entity: { domain: 'sensor', multiple: true } } },
+        group('Netz', [e('grid_entity'), e('grid_today_entity'), ...look('grid')]),
+        group('PV', [e('solar_entity'), e('solar_today_entity'), ...look('solar')]),
+        group('Gas', [e('gas_entity'), { name: 'gas_power_kw', selector: { number: { min: 1, max: 100, step: 0.5, mode: 'box' } } }, e('gas_today_entity'), ...look('gas')]),
+        group('Wasser', [e('water_entity'), e('water_today_entity'), ...look('water')]),
+        group('Haus', [e('home_entity'), e('home_today_entity'), ...look('home')]),
+        group('Verbraucher', [
+          { name: 'device_count', selector: { number: { min: 3, max: 8, step: 1, mode: 'slider' } } },
+          { name: 'min_watt', selector: { number: { min: 0, max: 1000, step: 1, mode: 'box' } } },
+          { name: 'device_pattern', selector: { text: {} } },
+          { name: 'exclude', selector: { entity: { domain: 'sensor', multiple: true } } },
+        ]),
         { name: 'animated', selector: { boolean: {} } },
-        ...Object.entries(KINDS).map(([k, d]) => ({
-          type: 'expandable', name: '', flatten: true, title: `${d.name}: Name, Icon, Farbe`,
-          schema: [
-            { name: `${k}_name`, selector: { text: {} } },
-            { name: `${k}_icon`, selector: { icon: {} } },
-            { name: `${k}_color`, selector: { color_rgb: {} } },
-          ],
-        })),
       ];
       this._form.data = { device_count: 5, min_watt: 5, gas_power_kw: 14, animated: true, ...this._config };
     }
