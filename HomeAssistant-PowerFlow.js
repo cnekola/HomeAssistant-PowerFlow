@@ -1,12 +1,13 @@
 /*
- * PowerFlow Card   custom:powerflow-card   v1.2.0
+ * PowerFlow Card   custom:powerflow-card   v1.3.0
  * https://github.com/cnekola/HomeAssistant-PowerFlow
  * Netz, PV, Gas, Wasser und Haus live mit animiertem Fluss, dazu die größten Verbraucher.
  * Karten ohne gewählte Entität werden ausgeblendet. MIT-Lizenz.
  */
 (() => {
-  const VERSION = '1.2.0';
-  const PAL = ['#d946ef', '#2dd4bf'];
+  const VERSION = '1.3.0';
+  // Vorschlagsfarben für die Verbraucher (Platz 1 bis 8), bewusst ohne Orange, Rot, Blau und Grau der festen Kreise
+  const PAL = ['#d946ef', '#2dd4bf', '#a3e635', '#f472b6', '#8b5cf6', '#facc15', '#4ade80', '#c08457'];
   const ICONS = [['geschirr', 'mdi:dishwasher'], ['waschmasch', 'mdi:washing-machine'], ['trockner', 'mdi:tumble-dryer'], ['kühl', 'mdi:fridge'], ['backofen', 'mdi:stove'], ['mikrowelle', 'mdi:microwave'], ['airfryer', 'mdi:pot-steam'], ['aquarium', 'mdi:fish'], ['drucker', 'mdi:printer-3d'], ['synology', 'mdi:nas'], ['entfeuchter', 'mdi:air-humidifier'], ['klima', 'mdi:air-conditioner'], ['lüftung', 'mdi:fan'], ['pc', 'mdi:desktop-tower-monitor'], ['mediacenter', 'mdi:television-box'], ['tv', 'mdi:television'], ['ladestation', 'mdi:power-plug'], ['bügel', 'mdi:iron'], ['heizung', 'mdi:radiator'], ['licht', 'mdi:lightbulb']];
   const DUR = [9, 6.5, 4.5, 3]; // Sekunden pro Durchlauf je Leistungsstufe (ruhig)
   const nf = (d) => new Intl.NumberFormat('de-AT', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -45,11 +46,11 @@
     return typeof v === 'string' && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]+|rgba?\([\d\s.,%]+\))$/.test(v) ? v : d;
   };
   const KINDS = {
-    grid: { key: 'g', name: 'Netz', icon: 'mdi:transmission-tower', color: '#4a90c2' },
+    grid: { key: 'g', name: 'Netz', icon: 'mdi:transmission-tower', color: '#9ca3af' },
     solar: { key: 'pv', name: 'PV', icon: 'mdi:solar-power', color: '#f59e0b' },
-    gas: { key: 'gas', name: 'Gas', icon: 'mdi:fire', color: '#c2415d' },
-    water: { key: 'water', name: 'Wasser', icon: 'mdi:water', color: '#22b8cf' },
-    home: { key: 'home', name: 'Haus', icon: 'mdi:home', color: '#4a90c2' },
+    gas: { key: 'gas', name: 'Gas', icon: 'mdi:fire', color: '#ef4444' },
+    water: { key: 'water', name: 'Wasser', icon: 'mdi:water', color: '#3b82f6' },
+    home: { key: 'home', name: 'Haus', icon: 'mdi:home', color: '#9ca3af' },
   };
   const fmtW = (w) => (w === null ? '–' : Math.abs(w) >= 1000 ? `${nf1.format(w / 1000)} kW` : `${nf0.format(w)} W`);
   const lvl = (w) => (w > 1500 ? 3 : w > 500 ? 2 : w > 100 ? 1 : 0);
@@ -213,6 +214,7 @@
       const X = { g: 60, pv: 180, home: 300, bus: 395, dev: 450 };
       const R = 40;
       const HR = 46;
+      const DR = 29;
       const pct = (x) => (x / 6.2).toFixed(3);
       const py = (y) => ((y / H) * 100).toFixed(3);
       const col = {};
@@ -262,27 +264,15 @@
       else svg += arc(col.solar, 0, share / 100) + arc(col.grid, share / 100, 1 - share / 100);
       const n = devs.length;
       const ys = devs.map((_, i) => midY - ((n - 1) * SP) / 2 + i * SP);
-      if (n) {
-        const r = n > 1 ? Math.min(14, (ys[n - 1] - ys[0]) / 2) : 0;
-        const b = X.bus;
-        let bus = `M${X.home + HR} ${midY} H${b}`;
-        if (n > 1) {
-          bus += ` M${X.dev - 28} ${ys[0]} H${b + r} Q${b} ${ys[0]} ${b} ${ys[0] + r} V${ys[n - 1] - r} Q${b} ${ys[n - 1]} ${b + r} ${ys[n - 1]} H${X.dev - 28}`;
-          ys.slice(1, -1).forEach((y) => { bus += ` M${b} ${y} H${X.dev - 28}`; });
-        } else {
-          bus += ` H${X.dev - 28}`;
-        }
-        svg += `<path d="${bus}" stroke="#8a6fb0" stroke-width="1.5" fill="none"/>`;
-        devs.forEach((d, i) => {
-          const y = ys[i];
-          let p;
-          if (Math.abs(y - midY) < 0.5) p = `M${X.home + HR} ${midY} H${X.dev - 28}`;
-          else if (i === 0) p = `M${X.home + HR} ${midY} H${b} V${y + r} Q${b} ${y} ${b + r} ${y} H${X.dev - 28}`;
-          else if (i === n - 1) p = `M${X.home + HR} ${midY} H${b} V${y - r} Q${b} ${y} ${b + r} ${y} H${X.dev - 28}`;
-          else p = `M${X.home + HR} ${midY} H${b} V${y} H${X.dev - 28}`;
-          flow(p, PAL[i % 2], lvl(d.w));
-        });
-      }
+      const dcol = devs.map((_, i) => color(c[`device_color_${i + 1}`], PAL[i % PAL.length]));
+      devs.forEach((d, i) => {
+        const x0 = X.home + HR;
+        const x1 = X.dev - DR;
+        const mid = (x0 + x1) / 2;
+        const p = `M${x0} ${midY} C${mid} ${midY} ${mid} ${ys[i]} ${x1} ${ys[i]}`;
+        svg += `<path d="${p}" style="stroke:${dcol[i]}" stroke-width="1.5" fill="none" opacity="0.75"/>`;
+        flow(p, dcol[i], lvl(d.w));
+      });
       let nodes = '';
       const node = (o) => `<div class="nd${o.ring ? ' ring' : ''}"${o.entity ? ` data-e="${esc(o.entity)}"` : ''} style="left:${pct(o.x)}%;top:${py(o.y)}%;width:${((2 * o.r) / 6.2).toFixed(3)}%;--c:${o.color}" title="${esc(o.title || o.label)}"><ha-icon icon="${esc(o.icon)}"></ha-icon><span class="v" data-k="${o.key}">${esc(texts[o.key] || '')}</span>${o.today && texts[o.today] ? `<span class="td" data-k="${o.today}" data-e="${esc(o.todayEntity)}" title="heute">${esc(texts[o.today])}</span>` : ''}<span class="lb ${o.pos}">${esc(o.label)}</span></div>`;
       const fixed = (kind, x, y, pos, today, extra) => {
@@ -301,7 +291,7 @@
       devs.forEach((d, i) => {
         const a = d.s.attributes || {};
         const name = (a.friendly_name || d.id).replace(/^Shelly /, '').replace(/ (Leistung|Power)$/, '');
-        nodes += node({ x: X.dev, y: ys[i], r: 28, color: PAL[i % 2], icon: iconFor(d.s, name), key: `d${i}`, label: name, pos: 'rt', title: `${name}: ${fmtW(d.w)}`, entity: d.id });
+        nodes += node({ x: X.dev, y: ys[i], r: DR, color: dcol[i], icon: iconFor(d.s, name), key: `d${i}`, label: name, pos: 'rt', title: `${name}: ${fmtW(d.w)}`, entity: d.id });
       });
       body.innerHTML = `<div class="fl" style="aspect-ratio:620/${H}"><svg viewBox="0 0 620 ${H}" preserveAspectRatio="none" aria-hidden="true">${svg}<g class="dots">${dots}</g></svg>${nodes}</div>`;
     }
@@ -313,7 +303,14 @@
     grid_today_entity: 'Netz: Tageswert (heute)', solar_today_entity: 'PV: Tageswert (heute)', gas_today_entity: 'Gas: Tageswert (heute)', water_today_entity: 'Wasser: Tageswert (heute)', home_today_entity: 'Haus: Tageswert (heute)',
     device_count: 'Anzahl Verbraucher', min_watt: 'Mindestleistung Verbraucher (W)', device_pattern: 'Verbraucher: Filter (RegEx, leer = alle Leistungssensoren)',
     exclude: 'Verbraucher ausschließen', animated: 'Fluss animieren',
+    ...Object.fromEntries(PAL.map((_, i) => [`device_color_${i + 1}`, `Farbe Platz ${i + 1}`])),
   };
+
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const DEFAULT_COLORS = Object.fromEntries([
+    ...Object.entries(KINDS).map(([k, d]) => [`${k}_color`, rgb(d.color)]),
+    ...PAL.map((hex, i) => [`device_color_${i + 1}`, rgb(hex)]),
+  ]);
 
   class PowerFlowCardEditor extends HTMLElement {
     constructor() {
@@ -339,6 +336,7 @@
           ev.stopPropagation();
           const config = { ...this._config, ...ev.detail.value };
           for (const k of Object.keys(config)) if (config[k] === '' || config[k] === undefined || config[k] === null) delete config[k];
+          for (const [k, d] of Object.entries(DEFAULT_COLORS)) if (String(config[k]) === String(d)) delete config[k];
           this._config = config;
           this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
         });
@@ -365,10 +363,11 @@
           { name: 'min_watt', selector: { number: { min: 0, max: 1000, step: 1, mode: 'box' } } },
           { name: 'device_pattern', selector: { text: {} } },
           { name: 'exclude', selector: { entity: { domain: 'sensor', multiple: true } } },
+          ...PAL.map((_, i) => ({ name: `device_color_${i + 1}`, selector: { color_rgb: {} } })),
         ]),
         { name: 'animated', selector: { boolean: {} } },
       ];
-      this._form.data = { device_count: 5, min_watt: 5, gas_power_kw: 14, animated: true, ...this._config };
+      this._form.data = { device_count: 5, min_watt: 5, gas_power_kw: 14, animated: true, ...DEFAULT_COLORS, ...this._config };
     }
   }
 

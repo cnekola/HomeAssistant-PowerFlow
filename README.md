@@ -49,6 +49,7 @@ min_watt: 5
 | `exclude` | Entitäten, die nie als Verbraucher erscheinen | – |
 | `animated` | Fluss animieren | true |
 | `grid_name`, `grid_icon`, `grid_color` (ebenso `solar_`, `gas_`, `water_`, `home_`) | eigener Name, Icon, Farbe je Kreis | – |
+| `device_color_1` … `device_color_8` | Farbe je Verbraucher-Platz | Vorschlagsfarben |
 
 Kreise ohne gewählte Entität werden ausgeblendet.
 
