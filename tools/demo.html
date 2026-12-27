@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body { margin:0; padding:16px; width:640px; background:#111b27; font-family:Roboto,Arial,sans-serif; --primary-text-color:#e6e9ee; color:#e6e9ee; }
+  ha-card { display:block; background:#1c2938; border:1px solid #5a6472; border-radius:12px; }
+  ha-icon { width:var(--mdc-icon-size,22px); height:var(--mdc-icon-size,22px); }
+</style>
+<script src="icons.js"></script>
+<script>
+  customElements.define('ha-icon', class extends HTMLElement {
+    connectedCallback() {
+      this.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" style="display:block;width:22px;height:22px;margin:0 auto" fill="currentColor"><path d="${window.ICONS[this.getAttribute('icon')] || window.ICONS['mdi:flash']}"/></svg>`;
+    }
+  });
+</script>
+<body>
+<script src="../HomeAssistant-PowerFlow.js"></script>
+<script>
+  const s = (state, unit, name) => ({ state: String(state), attributes: { unit_of_measurement: unit, device_class: name ? 'power' : undefined, friendly_name: name } });
+  const card = document.createElement('powerflow-card');
+  card.setConfig({
+    title: 'Energiefluss (live)', grid_entity: 'sensor.netz', solar_entity: 'sensor.pv', home_entity: 'sensor.haus',
+    gas_entity: 'sensor.brenner', water_entity: 'sensor.wasser', grid_today_entity: 'sensor.netz_tag', solar_today_entity: 'sensor.pv_tag',
+    gas_today_entity: 'sensor.gas_tag', water_today_entity: 'sensor.wasser_tag', device_pattern: '^sensor\\.demo_',
+  });
+  card.hass = { states: {
+    'sensor.netz': s(620, 'W'), 'sensor.pv': s(430, 'W'), 'sensor.haus': s(1050, 'W'), 'sensor.brenner': s(30, '%'), 'sensor.wasser': s(4.2, 'L/min'),
+    'sensor.netz_tag': s(5.4, 'kWh'), 'sensor.pv_tag': s(1250, 'Wh'), 'sensor.gas_tag': s(1.1, 'm³'), 'sensor.wasser_tag': s(84, 'L'),
+    'sensor.demo_a': s(410, 'W', 'Waschmaschine'), 'sensor.demo_b': s(220, 'W', 'Büro PC'), 'sensor.demo_c': s(120, 'W', 'Aquarium'),
+    'sensor.demo_d': s(80, 'W', 'Kühlschrank'), 'sensor.demo_e': s(45, 'W', 'TV'),
+  } };
+  document.body.append(card);
+</script>
+</body>
