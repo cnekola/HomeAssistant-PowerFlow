@@ -1,11 +1,11 @@
 /*
- * PowerFlow Card   custom:powerflow-card   v1.0.0
+ * PowerFlow Card   custom:powerflow-card   v1.1.0
  * https://github.com/cnekola/HomeAssistant-PowerFlow
  * Netz, PV, Gas, Wasser und Haus live mit animiertem Fluss, dazu die größten Verbraucher.
  * Karten ohne gewählte Entität werden ausgeblendet. MIT-Lizenz.
  */
 (() => {
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const PAL = ['#d946ef', '#2dd4bf'];
   const ICONS = [['geschirr', 'mdi:dishwasher'], ['waschmasch', 'mdi:washing-machine'], ['trockner', 'mdi:tumble-dryer'], ['kühl', 'mdi:fridge'], ['backofen', 'mdi:stove'], ['mikrowelle', 'mdi:microwave'], ['airfryer', 'mdi:pot-steam'], ['aquarium', 'mdi:fish'], ['drucker', 'mdi:printer-3d'], ['synology', 'mdi:nas'], ['entfeuchter', 'mdi:air-humidifier'], ['klima', 'mdi:air-conditioner'], ['lüftung', 'mdi:fan'], ['pc', 'mdi:desktop-tower-monitor'], ['mediacenter', 'mdi:television-box'], ['tv', 'mdi:television'], ['ladestation', 'mdi:power-plug'], ['bügel', 'mdi:iron'], ['heizung', 'mdi:radiator'], ['licht', 'mdi:lightbulb']];
   const DUR = [9, 6.5, 4.5, 3]; // Sekunden pro Durchlauf je Leistungsstufe (ruhig)
@@ -27,15 +27,29 @@
     return ((s.attributes || {}).unit_of_measurement === 'kW') ? v * 1000 : v;
   };
   const nf2 = nf(2);
-  /* Tageswert (Energie/Menge) mit passender Einheit */
+  /* Tageswert (Energie/Menge) mit passender Einheit; ab 10 nur eine Nachkommastelle */
   const fmtDay = (s) => {
     const v = num(s);
     if (v === null) return '';
-    const u = ((s.attributes || {}).unit_of_measurement || '').trim();
-    if (u === 'Wh') return `heute ${nf2.format(v / 1000)} kWh`;
-    if (u === 'L') return v >= 1000 ? `heute ${nf2.format(v / 1000)} m³` : `heute ${nf0.format(v)} L`;
-    if (u === 'kWh' || u === 'm³') return `heute ${nf2.format(v)} ${u}`;
-    return `heute ${nf2.format(v)}${u ? ` ${u}` : ''}`;
+    let u = ((s.attributes || {}).unit_of_measurement || '').trim();
+    let x = v;
+    if (u === 'Wh') { x = v / 1000; u = 'kWh'; }
+    else if (u === 'L' && v >= 1000) { x = v / 1000; u = 'm³'; }
+    const f = u === 'L' ? (x < 10 && x % 1 ? nf1 : nf0) : Math.abs(x) >= 10 ? nf1 : nf2;
+    return `${f.format(x)}${u ? ` ${u}` : ''}`;
+  };
+  const GREY = 'var(--disabled-color, #6f7780)';
+  /* Farbe aus dem Editor ([r,g,b]) oder YAML (#hex, Name, rgb()) */
+  const color = (v, d) => {
+    if (Array.isArray(v) && v.length === 3) return `rgb(${v.map((n) => clamp(n, 0, 255, 0)).join(',')})`;
+    return typeof v === 'string' && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]+|rgba?\([\d\s.,%]+\))$/.test(v) ? v : d;
+  };
+  const KINDS = {
+    grid: { key: 'g', name: 'Netz', icon: 'mdi:transmission-tower', color: '#4a90c2' },
+    solar: { key: 'pv', name: 'PV', icon: 'mdi:solar-power', color: '#f59e0b' },
+    gas: { key: 'gas', name: 'Gas', icon: 'mdi:fire', color: '#c2415d' },
+    water: { key: 'water', name: 'Wasser', icon: 'mdi:water', color: '#22b8cf' },
+    home: { key: 'home', name: 'Haus', icon: 'mdi:home', color: '#4a90c2' },
   };
   const fmtW = (w) => (w === null ? '–' : Math.abs(w) >= 1000 ? `${nf1.format(w / 1000)} kW` : `${nf0.format(w)} W`);
   const lvl = (w) => (w > 1500 ? 3 : w > 500 ? 2 : w > 100 ? 1 : 0);
@@ -54,13 +68,15 @@
     svg { position:absolute; inset:0; width:100%; height:100%; }
     .nd { position:absolute; transform:translate(-50%,-50%); aspect-ratio:1; border-radius:50%; box-sizing:border-box;
           border:1.5px solid var(--c); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
-    .nd.big { border-width:3.5px; }
-    .nd ha-icon { --mdc-icon-size:clamp(14px,3.6cqw,22px); color:var(--c); display:flex; }
+    .nd.ring { border-color:transparent; }
+    .nd[data-e], .td[data-e] { cursor:pointer; }
+    .nd ha-icon { --mdc-icon-size:clamp(14px,3.6cqw,22px); color:var(--c); display:flex; flex-shrink:0; height:var(--mdc-icon-size); }
     .v { font-size:clamp(9px,2.1cqw,13px); line-height:1.15; color:var(--primary-text-color); white-space:nowrap; }
     .lb { position:absolute; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:clamp(9px,1.9cqw,12px);
           color:color-mix(in srgb, var(--primary-text-color) 82%, transparent); max-width:19cqw; overflow:hidden; text-overflow:ellipsis; }
-    .td { display:block; font-size:0.9em; opacity:0.75; }
+    .td { font-size:clamp(8px,1.8cqw,11px); line-height:1.15; white-space:nowrap; color:var(--secondary-text-color, #9aa4af); }
     .lb.up { bottom:calc(100% + 3px); } .lb.dn { top:calc(100% + 3px); }
+    .lb.br { left:82%; top:86%; transform:none; }
     .lb.rt { left:calc(100% + 7px); top:50%; transform:translateY(-50%); max-width:23cqw; }
     .msg { padding:24px 0; text-align:center; color:color-mix(in srgb, var(--primary-text-color) 82%, transparent); }
     @media (prefers-reduced-motion: reduce) { .dots { display:none; } }
@@ -72,6 +88,11 @@
       this.attachShadow({ mode: 'open' });
       this._c = {};
       this._sig = null;
+      this.shadowRoot.addEventListener('click', (ev) => {
+        const el = ev.target.closest && ev.target.closest('[data-e]');
+        if (!el) return;
+        this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: el.dataset.e }, bubbles: true, composed: true }));
+      });
     }
 
     static getStubConfig() {
@@ -136,12 +157,13 @@
       const water = c.water_entity ? num(st[c.water_entity]) : undefined;
       const v = { g, pv, home, gas, water };
       const texts = this._texts(v, devs);
-      for (const [k, e] of [['gT', c.grid_today_entity], ['pvT', c.solar_today_entity], ['gasT', c.gas_today_entity], ['waterT', c.water_today_entity]]) texts[k] = e && st[e] ? fmtDay(st[e]) : '';
+      for (const [k, e] of [['gT', c.grid_today_entity], ['pvT', c.solar_today_entity], ['gasT', c.gas_today_entity], ['waterT', c.water_today_entity], ['homeT', c.home_today_entity]]) texts[k] = e && st[e] ? fmtDay(st[e]) : '';
       // Struktur-Signatur: nur wenn sich Aufbau oder Animationsstufe ändert, wird neu gezeichnet.
       // Reine Wertänderungen aktualisieren nur die Texte, damit die Animation nicht neu startet.
-      const structSig = JSON.stringify([N, c.animated !== false, ['gT', 'pvT', 'gasT', 'waterT'].map((k) => (texts[k] ? 1 : 0)), [g, pv, home, gas, water].map((x) => (x === undefined ? 0 : 1)),
+      const structSig = JSON.stringify([N, c.animated !== false, ['gT', 'pvT', 'gasT', 'waterT', 'homeT'].map((k) => (texts[k] ? 1 : 0)), [g, pv, home, gas, water].map((x) => (x === undefined ? 0 : 1)),
         g === undefined || g === null ? 0 : g > 5 ? lvl(g) + 1 : g < -5 ? -(lvl(-g) + 1) : 0,
         pv ? (pv > 5 ? lvl(pv) + 1 : 0) : 0, gas ? lvl(gas) + 1 : 0, water ? 1 : 0,
+        this._share(g, pv),
         devs.map((d) => [d.id, lvl(d.w)])]);
       if (structSig !== this._sig) {
         this._sig = structSig;
@@ -153,6 +175,14 @@
           if (t !== undefined && el.textContent !== t) el.textContent = t;
         });
       }
+    }
+
+    /* PV-Anteil am Verbrauch in Prozent (null = nicht berechenbar) */
+    _share(g, pv) {
+      if (typeof g !== 'number' || typeof pv !== 'number') return null;
+      const a = Math.max(g, 0);
+      const b = Math.max(pv, 0);
+      return a + b > 0 ? Math.round((b / (a + b)) * 100) : null;
     }
 
     _texts(v, devs) {
@@ -173,49 +203,69 @@
         body.innerHTML = '<div class="msg">Keine Daten. Bitte Entitäten im Editor wählen.</div>';
         return;
       }
+      const c = this._c;
       const SP = 65; // Abstand der Verbraucher
       const span = (N - 1) * SP;
       const midY = Math.max(215, span / 2 + 60);
-      const topY = midY - 125;
-      const botY = midY + 135;
+      const topY = midY - 130;
+      const botY = midY + 138;
       const H = Math.max(botY + 62, midY + span / 2 + 50);
-      const X = { g: 60, pv: 190, home: 300, bus: 395, dev: 450 };
+      const X = { g: 60, pv: 180, home: 300, bus: 395, dev: 450 };
+      const R = 40;
+      const HR = 46;
       const pct = (x) => (x / 6.2).toFixed(3);
       const py = (y) => ((y / H) * 100).toFixed(3);
+      const col = {};
+      for (const [k, d] of Object.entries(KINDS)) col[k] = color(c[`${k}_color`], d.color);
+      const on = {
+        grid: Math.abs(v.g || 0) > 5, solar: (v.pv || 0) > 5, gas: (v.gas || 0) > 0, water: (v.water || 0) > 0,
+        home: v.home === undefined ? true : (v.home || 0) > 5,
+      };
       let svg = '';
       let dots = '';
-      const line = (d, col, on) => `<path d="${d}" stroke="${col}" stroke-width="1.5" fill="none" opacity="${on ? 1 : 0.3}"/>`;
-      const flow = (path, col, level) => {
+      const line = (d, co, act) => `<path d="${d}" style="stroke:${act ? co : GREY}" stroke-width="1.5" fill="none" opacity="${act ? 1 : 0.45}"/>`;
+      const flow = (path, co, level) => {
         if (!anim) return;
         const dur = DUR[level];
         for (let k = 0; k < 2; k += 1) {
-          dots += `<circle r="3.6" fill="${col}"><animateMotion dur="${dur}s" begin="-${(k * dur / 2).toFixed(2)}s" repeatCount="indefinite" path="${path}"/></circle>`;
+          dots += `<circle r="3.6" style="fill:${co}"><animateMotion dur="${dur}s" begin="-${(k * dur / 2).toFixed(2)}s" repeatCount="indefinite" path="${path}"/></circle>`;
         }
       };
+      const left = X.home - HR;
       if (has(v.g)) {
-        svg += line(`M92 ${midY} H262`, '#4a7ba6', Math.abs(v.g || 0) > 5);
-        if (v.g > 5) flow(`M92 ${midY} H262`, '#4a90c2', lvl(v.g));
-        else if (v.g < -5) flow(`M262 ${midY} H92`, '#4a90c2', lvl(-v.g));
+        const p = `M${X.g + R} ${midY} H${left}`;
+        svg += line(p, col.grid, on.grid);
+        if (v.g > 5) flow(p, col.grid, lvl(v.g));
+        else if (v.g < -5) flow(`M${left} ${midY} H${X.g + R}`, col.grid, lvl(-v.g));
       }
       if (has(v.pv)) {
-        svg += line(`M${X.pv} ${topY + 32} V${midY - 25} Q${X.pv} ${midY} 235 ${midY}`, '#f59e0b', (v.pv || 0) > 5);
-        if (v.pv > 5) flow(`M${X.pv} ${topY + 32} V${midY - 25} Q${X.pv} ${midY} 235 ${midY} H262`, '#f59e0b', lvl(v.pv));
+        const p = `M${X.pv} ${topY + R} V${midY - 25} Q${X.pv} ${midY} ${X.pv + 45} ${midY}`;
+        svg += line(p, col.solar, on.solar);
+        if (on.solar) flow(`${p} H${left}`, col.solar, lvl(v.pv));
       }
       if (has(v.gas)) {
-        svg += line(`M${X.home} ${topY + 32} V${midY - 46}`, '#c2415d', (v.gas || 0) > 0)
-          + `<path d="M${X.home - 4} ${midY - 52} L${X.home} ${midY - 44} L${X.home + 4} ${midY - 52}" fill="#c2415d"/>`;
-        if (v.gas > 0) flow(`M${X.home} ${topY + 32} V${midY - 46}`, '#c2415d', lvl(v.gas));
+        const end = midY - HR - 2;
+        svg += line(`M${X.home} ${topY + R} V${end}`, col.gas, on.gas)
+          + `<path d="M${X.home - 4} ${end - 7} L${X.home} ${end + 1} L${X.home + 4} ${end - 7}" style="fill:${on.gas ? col.gas : GREY}" opacity="${on.gas ? 1 : 0.45}"/>`;
+        if (on.gas) flow(`M${X.home} ${topY + R} V${end}`, col.gas, lvl(v.gas));
       }
       if (has(v.water)) {
-        svg += line(`M${X.home} ${botY - 32} V${midY + 38}`, '#22b8cf', (v.water || 0) > 0);
-        if (v.water > 0) flow(`M${X.home} ${botY - 32} V${midY + 38}`, '#22b8cf', 1);
+        const p = `M${X.home} ${botY - R} V${midY + HR}`;
+        svg += line(p, col.water, on.water);
+        if (on.water) flow(p, col.water, 1);
       }
+      /* Ring ums Haus: Anteil Netz / PV */
+      const share = this._share(v.g, v.pv);
+      const circ = 2 * Math.PI * (HR - 2);
+      const arc = (co, from, part) => `<circle cx="${X.home}" cy="${midY}" r="${HR - 2}" fill="none" stroke-width="4" style="stroke:${co}" stroke-dasharray="${(part * circ).toFixed(1)} ${circ.toFixed(1)}" stroke-dashoffset="${(-from * circ).toFixed(1)}" transform="rotate(-90 ${X.home} ${midY})"/>`;
+      if (share === null) svg += arc(on.home ? col.home : GREY, 0, 1);
+      else svg += arc(col.solar, 0, share / 100) + arc(col.grid, share / 100, 1 - share / 100);
       const n = devs.length;
       const ys = devs.map((_, i) => midY - ((n - 1) * SP) / 2 + i * SP);
       if (n) {
         const r = n > 1 ? Math.min(14, (ys[n - 1] - ys[0]) / 2) : 0;
         const b = X.bus;
-        let bus = `M338 ${midY} H${b}`;
+        let bus = `M${X.home + HR} ${midY} H${b}`;
         if (n > 1) {
           bus += ` M${X.dev - 28} ${ys[0]} H${b + r} Q${b} ${ys[0]} ${b} ${ys[0] + r} V${ys[n - 1] - r} Q${b} ${ys[n - 1]} ${b + r} ${ys[n - 1]} H${X.dev - 28}`;
           ys.slice(1, -1).forEach((y) => { bus += ` M${b} ${y} H${X.dev - 28}`; });
@@ -226,24 +276,32 @@
         devs.forEach((d, i) => {
           const y = ys[i];
           let p;
-          if (Math.abs(y - midY) < 0.5) p = `M338 ${midY} H${X.dev - 28}`;
-          else if (i === 0) p = `M338 ${midY} H${b} V${y + r} Q${b} ${y} ${b + r} ${y} H${X.dev - 28}`;
-          else if (i === n - 1) p = `M338 ${midY} H${b} V${y - r} Q${b} ${y} ${b + r} ${y} H${X.dev - 28}`;
-          else p = `M338 ${midY} H${b} V${y} H${X.dev - 28}`;
+          if (Math.abs(y - midY) < 0.5) p = `M${X.home + HR} ${midY} H${X.dev - 28}`;
+          else if (i === 0) p = `M${X.home + HR} ${midY} H${b} V${y + r} Q${b} ${y} ${b + r} ${y} H${X.dev - 28}`;
+          else if (i === n - 1) p = `M${X.home + HR} ${midY} H${b} V${y - r} Q${b} ${y} ${b + r} ${y} H${X.dev - 28}`;
+          else p = `M${X.home + HR} ${midY} H${b} V${y} H${X.dev - 28}`;
           flow(p, PAL[i % 2], lvl(d.w));
         });
       }
       let nodes = '';
-      const node = (x, y, r, col, icon, key, label, pos, big, title, tk) => `<div class="nd${big ? ' big' : ''}" style="left:${pct(x)}%;top:${py(y)}%;width:${((2 * r) / 6.2).toFixed(3)}%;--c:${col}" title="${esc(title || label)}"><ha-icon icon="${esc(icon)}"></ha-icon><span class="v" data-k="${key}">${esc(texts[key] || '')}</span><span class="lb ${pos}">${esc(label)}${tk && texts[tk] ? `<span class="td" data-k="${tk}">${esc(texts[tk])}</span>` : ''}</span></div>`;
-      if (has(v.g)) nodes += node(X.g, midY, 32, '#4a90c2', 'mdi:transmission-tower', 'g', 'Netz', 'dn', false, undefined, 'gT');
-      if (has(v.pv)) nodes += node(X.pv, topY, 32, '#f59e0b', 'mdi:solar-power', 'pv', 'PV', 'up', false, undefined, 'pvT');
-      if (has(v.gas)) nodes += node(X.home, topY, 32, '#c2415d', 'mdi:fire', 'gas', 'Gas', 'up', false, 'Gas (geschätzt aus Brennerleistung)', 'gasT');
-      nodes += node(X.home, midY, 38, '#4a90c2', 'mdi:home', 'home', 'Haus', 'dn', true);
-      if (has(v.water)) nodes += node(X.home, botY, 32, '#22b8cf', 'mdi:water', 'water', 'Wasser', 'dn', false, undefined, 'waterT');
+      const node = (o) => `<div class="nd${o.ring ? ' ring' : ''}"${o.entity ? ` data-e="${esc(o.entity)}"` : ''} style="left:${pct(o.x)}%;top:${py(o.y)}%;width:${((2 * o.r) / 6.2).toFixed(3)}%;--c:${o.color}" title="${esc(o.title || o.label)}"><ha-icon icon="${esc(o.icon)}"></ha-icon><span class="v" data-k="${o.key}">${esc(texts[o.key] || '')}</span>${o.today && texts[o.today] ? `<span class="td" data-k="${o.today}" data-e="${esc(o.todayEntity)}" title="heute">${esc(texts[o.today])}</span>` : ''}<span class="lb ${o.pos}">${esc(o.label)}</span></div>`;
+      const fixed = (kind, x, y, pos, today, extra) => {
+        const d = KINDS[kind];
+        const name = c[`${kind}_name`] || d.name;
+        return node({
+          x, y, pos, today, key: d.key, r: kind === 'home' ? HR : R, label: name, icon: c[`${kind}_icon`] || d.icon,
+          color: on[kind] ? col[kind] : GREY, entity: c[`${kind}_entity`], todayEntity: c[`${kind}_today_entity`], ...extra,
+        });
+      };
+      if (has(v.g)) nodes += fixed('grid', X.g, midY, 'dn', 'gT');
+      if (has(v.pv)) nodes += fixed('solar', X.pv, topY, 'up', 'pvT');
+      if (has(v.gas)) nodes += fixed('gas', X.home, topY, 'up', 'gasT', { title: `${c.gas_name || 'Gas'} (geschätzt aus Brennerleistung)` });
+      nodes += fixed('home', X.home, midY, 'br', 'homeT', { ring: true, title: share === null ? c.home_name || 'Haus' : `${c.home_name || 'Haus'}: Netz ${100 - share} %, PV ${share} %` });
+      if (has(v.water)) nodes += fixed('water', X.home, botY, 'dn', 'waterT');
       devs.forEach((d, i) => {
         const a = d.s.attributes || {};
         const name = (a.friendly_name || d.id).replace(/^Shelly /, '').replace(/ (Leistung|Power)$/, '');
-        nodes += node(X.dev, ys[i], 28, PAL[i % 2], iconFor(d.s, name), `d${i}`, name, 'rt', false, `${name}: ${fmtW(d.w)}`);
+        nodes += node({ x: X.dev, y: ys[i], r: 28, color: PAL[i % 2], icon: iconFor(d.s, name), key: `d${i}`, label: name, pos: 'rt', title: `${name}: ${fmtW(d.w)}`, entity: d.id });
       });
       body.innerHTML = `<div class="fl" style="aspect-ratio:620/${H}"><svg viewBox="0 0 620 ${H}" preserveAspectRatio="none" aria-hidden="true">${svg}<g class="dots">${dots}</g></svg>${nodes}</div>`;
     }
@@ -252,7 +310,7 @@
   const LABELS = {
     title: 'Titel', grid_entity: 'Netz (Leistung)', solar_entity: 'PV (Leistung)', home_entity: 'Haus gesamt (Leistung)',
     gas_entity: 'Gas: Brennerleistung (%)', gas_power_kw: 'Gas: Nennleistung der Therme (kW)', water_entity: 'Wasser: Durchfluss',
-    grid_today_entity: 'Netz: Tageswert (heute)', solar_today_entity: 'PV: Tageswert (heute)', gas_today_entity: 'Gas: Tageswert (heute)', water_today_entity: 'Wasser: Tageswert (heute)',
+    grid_today_entity: 'Netz: Tageswert (heute)', solar_today_entity: 'PV: Tageswert (heute)', gas_today_entity: 'Gas: Tageswert (heute)', water_today_entity: 'Wasser: Tageswert (heute)', home_today_entity: 'Haus: Tageswert (heute)',
     device_count: 'Anzahl Verbraucher', min_watt: 'Mindestleistung Verbraucher (W)', device_pattern: 'Verbraucher: Filter (RegEx, leer = alle Leistungssensoren)',
     exclude: 'Verbraucher ausschließen', animated: 'Fluss animieren',
   };
@@ -276,7 +334,7 @@
     _render() {
       if (!this._form) {
         this._form = document.createElement('ha-form');
-        this._form.computeLabel = (s) => LABELS[s.name] || s.name;
+        this._form.computeLabel = (s) => LABELS[s.name] || ({ name: 'Name', icon: 'Icon', color: 'Farbe' })[String(s.name).split('_').pop()] || s.name;
         this._form.addEventListener('value-changed', (ev) => {
           ev.stopPropagation();
           const config = { ...this._config, ...ev.detail.value };
@@ -300,11 +358,20 @@
         { name: 'solar_today_entity', selector: ent },
         { name: 'gas_today_entity', selector: ent },
         { name: 'water_today_entity', selector: ent },
+        { name: 'home_today_entity', selector: ent },
         { name: 'device_count', selector: { number: { min: 3, max: 8, step: 1, mode: 'slider' } } },
         { name: 'min_watt', selector: { number: { min: 0, max: 1000, step: 1, mode: 'box' } } },
         { name: 'device_pattern', selector: { text: {} } },
         { name: 'exclude', selector: { entity: { domain: 'sensor', multiple: true } } },
         { name: 'animated', selector: { boolean: {} } },
+        ...Object.entries(KINDS).map(([k, d]) => ({
+          type: 'expandable', name: '', flatten: true, title: `${d.name}: Name, Icon, Farbe`,
+          schema: [
+            { name: `${k}_name`, selector: { text: {} } },
+            { name: `${k}_icon`, selector: { icon: {} } },
+            { name: `${k}_color`, selector: { color_rgb: {} } },
+          ],
+        })),
       ];
       this._form.data = { device_count: 5, min_watt: 5, gas_power_kw: 14, animated: true, ...this._config };
     }

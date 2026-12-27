@@ -30,6 +30,7 @@ grid_today_entity: sensor.netz_tag
 solar_today_entity: sensor.pv_tag
 gas_today_entity: sensor.gas_tag
 water_today_entity: sensor.wasser_tag
+home_today_entity: sensor.haus_tag
 device_count: 5
 min_watt: 5
 ```
@@ -41,14 +42,21 @@ min_watt: 5
 | `gas_entity` | Brennerleistung in % (Anzeige ist eine Schätzung) | – |
 | `gas_power_kw` | Nennleistung der Therme in kW | 14 |
 | `water_entity` | Durchfluss in L/min | – |
-| `grid_today_entity`, `solar_today_entity`, `gas_today_entity`, `water_today_entity` | Tageswerte (z. B. Verbrauchszähler-Helfer) | – |
+| `grid_today_entity`, `solar_today_entity`, `gas_today_entity`, `water_today_entity`, `home_today_entity` | Tageswerte (z. B. Verbrauchszähler-Helfer) | – |
 | `device_count` | Anzahl Verbraucher, 3 bis 8 | 5 |
 | `min_watt` | Mindestleistung eines Verbrauchers | 5 |
 | `device_pattern` | RegEx auf die Entitäts-ID, leer = alle Leistungssensoren | – |
 | `exclude` | Entitäten, die nie als Verbraucher erscheinen | – |
 | `animated` | Fluss animieren | true |
+| `grid_name`, `grid_icon`, `grid_color` (ebenso `solar_`, `gas_`, `water_`, `home_`) | eigener Name, Icon, Farbe je Kreis | – |
 
 Kreise ohne gewählte Entität werden ausgeblendet.
+
+## Bedienung
+
+- **Klick auf einen Kreis** öffnet den Verlauf der Entität, Klick auf den kleinen Tageswert den Verlauf des Tageswerts.
+- Ohne Fluss werden Linie und Kreis **grau**.
+- Der **Ring ums Haus** zeigt den aktuellen Anteil von Netz und PV.
 
 ## Lizenz
 
