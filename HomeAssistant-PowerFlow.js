@@ -1,11 +1,11 @@
 /*
- * PowerFlow Card   custom:powerflow-card   v1.3.0
+ * PowerFlow Card   custom:powerflow-card   v1.4.0
  * https://github.com/cnekola/HomeAssistant-PowerFlow
  * Netz, PV, Gas, Wasser und Haus live mit animiertem Fluss, dazu die größten Verbraucher.
  * Karten ohne gewählte Entität werden ausgeblendet. MIT-Lizenz.
  */
 (() => {
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
   // Vorschlagsfarben für die Verbraucher (Platz 1 bis 8), bewusst ohne Orange, Rot, Blau und Grau der festen Kreise
   const PAL = ['#d946ef', '#2dd4bf', '#a3e635', '#f472b6', '#8b5cf6', '#facc15', '#4ade80', '#c08457'];
   const ICONS = [['geschirr', 'mdi:dishwasher'], ['waschmasch', 'mdi:washing-machine'], ['trockner', 'mdi:tumble-dryer'], ['kühl', 'mdi:fridge'], ['backofen', 'mdi:stove'], ['mikrowelle', 'mdi:microwave'], ['airfryer', 'mdi:pot-steam'], ['aquarium', 'mdi:fish'], ['drucker', 'mdi:printer-3d'], ['synology', 'mdi:nas'], ['entfeuchter', 'mdi:air-humidifier'], ['klima', 'mdi:air-conditioner'], ['lüftung', 'mdi:fan'], ['pc', 'mdi:desktop-tower-monitor'], ['mediacenter', 'mdi:television-box'], ['tv', 'mdi:television'], ['ladestation', 'mdi:power-plug'], ['bügel', 'mdi:iron'], ['heizung', 'mdi:radiator'], ['licht', 'mdi:lightbulb']];
@@ -72,10 +72,10 @@
     .nd.ring { border-color:transparent; }
     .nd[data-e], .td[data-e] { cursor:pointer; }
     .nd ha-icon { --mdc-icon-size:clamp(14px,3.9cqw,30px); color:var(--c); display:flex; flex-shrink:0; height:var(--mdc-icon-size); }
-    .v { font-size:clamp(9px,2.4cqw,18px); line-height:1.15; color:var(--primary-text-color); white-space:nowrap; }
+    .v { font-size:clamp(9px,2.4cqw,18px); line-height:1.15; color:var(--vc, var(--primary-text-color)); white-space:nowrap; }
     .lb { position:absolute; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:clamp(9px,2.1cqw,16px);
           color:color-mix(in srgb, var(--primary-text-color) 82%, transparent); max-width:19cqw; overflow:hidden; text-overflow:ellipsis; }
-    .td { font-size:clamp(8px,2cqw,15px); line-height:1.15; white-space:nowrap; color:color-mix(in srgb, var(--primary-text-color) 65%, transparent); }
+    .td { font-size:clamp(8px,2cqw,15px); line-height:1.15; white-space:nowrap; color:var(--primary-text-color); }
     .lb.up { bottom:calc(100% + 3px); } .lb.dn { top:calc(100% + 3px); }
     .lb.br { left:82%; top:86%; transform:none; }
     .lb.rt { left:calc(100% + 7px); top:50%; transform:translateY(-50%); max-width:23cqw; }
@@ -246,9 +246,8 @@
         if (on.solar) flow(`${p} H${left}`, col.solar, lvl(v.pv));
       }
       if (has(v.gas)) {
-        const end = midY - HR - 2;
-        svg += line(`M${X.home} ${topY + R} V${end}`, col.gas, on.gas)
-          + `<path d="M${X.home - 4} ${end - 7} L${X.home} ${end + 1} L${X.home + 4} ${end - 7}" style="fill:${on.gas ? col.gas : GREY}" opacity="${on.gas ? 1 : 0.45}"/>`;
+        const end = midY - HR;
+        svg += line(`M${X.home} ${topY + R} V${end}`, col.gas, on.gas);
         if (on.gas) flow(`M${X.home} ${topY + R} V${end}`, col.gas, lvl(v.gas));
       }
       if (has(v.water)) {
@@ -274,12 +273,12 @@
         flow(p, dcol[i], lvl(d.w));
       });
       let nodes = '';
-      const node = (o) => `<div class="nd${o.ring ? ' ring' : ''}"${o.entity ? ` data-e="${esc(o.entity)}"` : ''} style="left:${pct(o.x)}%;top:${py(o.y)}%;width:${((2 * o.r) / 6.2).toFixed(3)}%;--c:${o.color}" title="${esc(o.title || o.label)}"><ha-icon icon="${esc(o.icon)}"></ha-icon><span class="v" data-k="${o.key}">${esc(texts[o.key] || '')}</span>${o.today && texts[o.today] ? `<span class="td" data-k="${o.today}" data-e="${esc(o.todayEntity)}" title="heute">${esc(texts[o.today])}</span>` : ''}<span class="lb ${o.pos}">${esc(o.label)}</span></div>`;
+      const node = (o) => `<div class="nd${o.ring ? ' ring' : ''}"${o.entity ? ` data-e="${esc(o.entity)}"` : ''} style="left:${pct(o.x)}%;top:${py(o.y)}%;width:${((2 * o.r) / 6.2).toFixed(3)}%;--c:${o.color}${o.tint ? `;--vc:${o.color}` : ''}" title="${esc(o.title || o.label)}"><ha-icon icon="${esc(o.icon)}"></ha-icon><span class="v" data-k="${o.key}">${esc(texts[o.key] || '')}</span>${o.today && texts[o.today] ? `<span class="td" data-k="${o.today}" data-e="${esc(o.todayEntity)}" title="heute">${esc(texts[o.today])}</span>` : ''}<span class="lb ${o.pos}">${esc(o.label)}</span></div>`;
       const fixed = (kind, x, y, pos, today, extra) => {
         const d = KINDS[kind];
         const name = c[`${kind}_name`] || d.name;
         return node({
-          x, y, pos, today, key: d.key, r: kind === 'home' ? HR : R, label: name, icon: c[`${kind}_icon`] || d.icon,
+          x, y, pos, today, tint: true, key: d.key, r: kind === 'home' ? HR : R, label: name, icon: c[`${kind}_icon`] || d.icon,
           color: on[kind] ? col[kind] : `color-mix(in srgb, ${col[kind]} 50%, ${GREY})`, entity: c[`${kind}_entity`], todayEntity: c[`${kind}_today_entity`], ...extra,
         });
       };
